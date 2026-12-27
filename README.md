@@ -1,300 +1,301 @@
 # Simpleton
 
-Simpleton è un simulatore didattico di una macchina a memoria, scritto in C. Il
-programma carica le istruzioni da un file, le esegue in sequenza e mostra i
-registri e la memoria quando termina o incontra un errore.
+Simpleton è un simulatore didattico di una macchina a memoria, scritto in C.
+Accetta programmi macchina `.mspl` da eseguire e sorgenti `.spl` da tradurre
+nel formato macchina. La versione descritta in questa guida è quella avviata
+da `src/main.c`; `legacy/v1.0/` contiene una versione precedente e separata.
 
-Questa guida descrive la versione avviata da `src/main.c` e le funzioni
-definite in `src/sml.c` e `src/utils.c`.
+## Compilazione
 
-## Struttura del progetto
-
-```text
-Simpleton/
-├── .gitignore               file esclusi da Git
-├── CHANGELOG.md             dettaglio delle modifiche di ogni versione
-├── Makefile                 compilazione ed esecuzione
-├── README.md                questa guida
-├── include/
-│   ├── sml.h                costanti, opcode e prototipi delle istruzioni
-│   └── utils.h              prototipi delle funzioni di supporto
-├── src/
-│   ├── main.c               avvio, caricamento ed esecuzione del programma
-│   ├── sml.c                istruzioni della macchina e dump
-│   └── utils.c              conversioni e controllo overflow
-├── examples/
-│   ├── test.spl
-│   ├── testTotal.spl
-│   ├── totaleTreValori.spl
-│   └── virgolaFissa.spl
-└── legacy/
-    └── v1.0/                versione precedente, separata
-        ├── main.c
-        ├── test.txt
-        ├── test_branch.txt
-        ├── test_divide.txt
-        └── test_overflow.txt
-```
-
-## Compilazione ed esecuzione
-
-È necessario un compilatore C. Con `make` installato (per esempio su Linux):
+È necessario GCC e GNU Make. Dalla cartella principale del progetto:
 
 ```sh
-make run
+make
 ```
 
-In alternativa, con GCC o MinGW, dalla cartella `Simpleton`:
+In alternativa, compilare tutti i sorgenti:
 
 ```sh
-gcc -std=c11 -Iinclude src/main.c src/sml.c src/utils.c -lm -o simpleton
-./simpleton
+gcc -std=c11 -Wall -Wextra -Iinclude src/*.c -lm -o simpleton
 ```
 
-In PowerShell su Windows:
+Su Windows con MinGW:
 
 ```powershell
-gcc -std=c11 -Iinclude src/main.c src/sml.c src/utils.c -lm -o simpleton.exe
-.\simpleton.exe
+gcc -std=c11 -Wall -Wextra -Iinclude src/*.c -lm -o simpleton.exe
 ```
 
-Il sorgente carica al momento il file `examples/test.spl`, usando un percorso
-relativo alla cartella di esecuzione. Per provare un altro programma, modifica
-quel file oppure cambia il nome passato a `loadProgram` in `src/main.c`.
+Il programma richiede argomenti da riga di comando, quindi `make run` senza
+argomenti mostra l'uso corretto ma non avvia un programma.
 
-`legacy/v1.0/main.c` è una versione precedente e separata: gli opcode, le dimensioni della
-memoria e il formato di caricamento non sono gli stessi. I dettagli qui sotto
-si riferiscono a `src/main.c`.
+## Avvio e modalità CLI
+
+La sintassi è:
+
+```text
+simpleton <programma.mspl>
+simpleton <programma.spl>
+simpleton <programma.spl> <percorso_output_senza_estensione> [-e]
+```
+
+I percorsi possono essere relativi o assoluti. Se contengono spazi, racchiuderli
+tra virgolette secondo la sintassi della shell in uso.
+
+| Comando | Comportamento |
+| --- | --- |
+| `./simpleton examples/test.mspl` | Carica ed esegue direttamente il programma macchina. |
+| `./simpleton examples/test.spl` | Traduce il sorgente in `examples/test.mspl`. |
+| `./simpleton examples/test.spl build/somma` | Traduce in `build/somma.mspl` senza eseguirlo. |
+| `./simpleton examples/test.spl build/somma -e` | Traduce in `build/somma.mspl` e lo esegue subito. |
+
+### Terzo argomento: percorso di output
+
+Quando `checkParameter` restituisce `3` (`argc == 3` in C), il comando contiene
+il nome dell'eseguibile e due argomenti: il sorgente e il percorso di output.
+Quest'ultimo è `argv[2]` (terzo elemento della riga di comando, contando
+l'eseguibile) ed è il percorso base del file macchina generato. Può comprendere
+directory e **non deve avere un'estensione finale**: Simpleton aggiunge sempre
+`.mspl`.
+
+Per esempio:
+
+```sh
+./simpleton examples/test.spl build/prova
+```
+
+genera `build/prova.mspl`. La directory indicata deve già esistere ed essere
+scrivibile. Non aggiungere `.mspl` al percorso base, perché il programma
+aggiunge comunque l'estensione (ad esempio `prova.mspl` diventerebbe
+`prova.mspl.mspl`). Se non si specifica un percorso di output, il nome del
+file `.mspl` predefinito deriva dal sorgente: `cartella/nome.spl` diventa
+`cartella/nome.mspl`.
+
+L'opzione `-e` è ammessa solo dopo il percorso di output e avvia il file appena
+tradotto. I nomi delle estensioni devono essere in minuscolo: `.spl` e `.mspl`.
+
+## Flusso di traduzione
+
+Un file `.spl` contiene un'istruzione per riga. Il traduttore riconosce i nomi
+di istruzione elencati più avanti; sono sensibili a maiuscole e minuscole.
+L'operando, quando presente, è un indirizzo di memoria **decimale**. Se viene
+omesso, il traduttore usa `000`, utile per istruzioni come `NEWLINE`, `HALT`
+e operazioni in virgola fissa che non usano un indirizzo.
+
+Le righe vuote e quelle che iniziano esattamente con `//` vengono ignorate.
+Non sono supportati commenti in coda a un'istruzione. `END` è un alias di
+`HALT`.
+
+Esempio di sorgente:
+
+```text
+WRITE 30
+WRITE 31
+LOAD 30
+ADD 31
+STORE 32
+PRINT 32
+END
+```
+
+Il traduttore converte ogni nome in un opcode e ogni indirizzo decimale nel
+corrispondente campo esadecimale. Il file macchina risultante ha una parola di
+cinque cifre esadecimali per riga: due cifre per l'opcode e tre per l'operando.
+L'indirizzo `30`, per esempio, viene scritto come `01E`.
+
+Il sorgente d'esempio `examples/test.spl` legge due interi dalle celle 30 e 31,
+li somma e stampa il risultato. Per tradurlo ed eseguirlo:
+
+```sh
+./simpleton examples/test.spl build/somma -e
+```
+
+## Formato dei file macchina `.mspl`
+
+Ogni riga di codice contiene cinque caratteri esadecimali:
+
+```text
+OOAAA
+││└─── indirizzo/operando: tre cifre esadecimali
+└┴──── opcode: due cifre esadecimali
+```
+
+Per esempio, `0A01E` significa `WRITE 30`: `0A` è l'opcode esadecimale che
+corrisponde al valore decimale 10, e `01E` è l'indirizzo decimale 30. Gli
+indirizzi validi per la memoria da 1000 celle sono da 0 a 999, cioè da `000`
+a `3E7` in esadecimale.
+
+Il loader ignora righe vuote e righe che iniziano con `//`. Per leggere una
+parola, converte i primi due caratteri da esadecimale a decimale e fa lo stesso
+con i tre caratteri successivi; poi combina i valori come
+`opcode * 1000 + operando`. Il simulatore inizia a eseguire dalla cella 0.
+Il formato è pensato per file generati dal traduttore: righe malformate,
+indirizzi non validi e programmi più lunghi della memoria non sono validati
+completamente.
+
+## Istruzioni
+
+La colonna “Opcode nel file macchina” mostra le due cifre esadecimali da
+usare nel file `.mspl`. Nel sorgente `.spl` si scrive invece il nome testuale
+e, se richiesto, l'indirizzo decimale.
+
+| Istruzione | Opcode decimale | Opcode nel file macchina | Effetto |
+| --- | ---: | --- | --- |
+| `WRITE` | 10 | `0A` | Legge un intero e lo salva nella cella indicata. |
+| `PRINT` | 11 | `0B` | Stampa l'intero contenuto nella cella indicata. |
+| `NEWLINE` | 12 | `0C` | Stampa una nuova riga. |
+| `LOAD` | 20 | `14` | Copia una cella nell'accumulatore. |
+| `STORE` | 21 | `15` | Copia l'accumulatore in una cella. |
+| `LOAD_EAX` | 22 | `16` | Copia una cella nel registro `EAX`. |
+| `STORE_EAX` | 23 | `17` | Copia `EAX` in una cella. |
+| `ADD` | 30 | `1E` | Somma all'accumulatore il valore della cella indicata. |
+| `SUBTRACT` | 31 | `1F` | Sottrae dall'accumulatore il valore della cella indicata. |
+| `DIVIDE` | 32 | `20` | Divide l'accumulatore per il valore della cella indicata. |
+| `MULTIPLY` | 33 | `21` | Moltiplica l'accumulatore per il valore della cella indicata. |
+| `MOD` | 34 | `22` | Calcola il resto della divisione per il valore della cella indicata. |
+| `POW` | 35 | `23` | Eleva l'accumulatore alla potenza contenuta nella cella indicata. |
+| `BRANCH` | 40 | `28` | Salta all'indirizzo indicato. |
+| `BRANCHNEG` | 41 | `29` | Salta se l'accumulatore è negativo. |
+| `BRANCHZERO` | 42 | `2A` | Salta se l'accumulatore è zero. |
+| `HALT` (`END`) | 43 | `2B` | Termina l'esecuzione e mostra il dump finale. |
+| `WRITE_F` | 50 | `32` | Legge un numero in virgola fissa nella cella indicata. |
+| `PRINT_F` | 51 | `33` | Stampa la cella indicata come numero in virgola fissa. |
+| `ADD_F` | 52 | `34` | Somma i valori in virgola fissa di accumulatore ed `EAX`. |
+| `SUBTRACT_F` | 53 | `35` | Sottrae `EAX` dall'accumulatore in virgola fissa. |
+| `DIVIDE_F` | 54 | `36` | Divide l'accumulatore per `EAX` in virgola fissa. |
+| `MULTIPLY_F` | 55 | `37` | Moltiplica accumulatore ed `EAX` in virgola fissa. |
+
+`WRITE_F` e `PRINT_F` usano l'indirizzo come cella. Le altre operazioni con
+suffisso `_F` lavorano direttamente sui registri e ignorano l'operando; prima
+di usarle, caricare i valori nell'accumulatore e in `EAX`, ad esempio con
+`LOAD` e `LOAD_EAX`.
+
+### Esempio in virgola fissa
+
+```text
+WRITE_F 50
+WRITE_F 51
+LOAD_EAX 51
+LOAD 50
+DIVIDE_F
+STORE 52
+PRINT_F 52
+END
+```
+
+Legge due numeri in virgola fissa nelle celle 50 e 51, divide il primo per il
+secondo e stampa il risultato.
 
 ## Memoria e registri
 
-La macchina ha 1000 celle di memoria, numerate da `0` a `999`. I registri
-principali sono:
+La macchina dispone di 1000 celle, numerate da 0 a 999. Il contatore delle
+istruzioni parte da 0; il programma può usare le celle non occupate dal codice
+come dati.
 
 | Registro | Funzione |
 | --- | --- |
-| `accumulator` | Accumulatore usato dalle operazioni aritmetiche e da `LOAD`/`STORE`. |
-| `EAX` | Registro esteso usato come secondo operando nelle operazioni in virgola fissa. |
+| `accumulator` | Registro principale usato dalle operazioni aritmetiche e da `LOAD`/`STORE`. |
+| `EAX` | Registro esteso usato dalle operazioni in virgola fissa. |
 | `instructionCounter` | Indice della prossima istruzione da eseguire. |
-| `instructionRegister` | Parola prelevata dalla memoria per l'istruzione corrente. |
+| `instructionRegister` | Istruzione attualmente in esecuzione. |
 | `operationCode` | Opcode estratto dall'istruzione. |
-| `operand` | Indirizzo o valore associato all'istruzione. |
-| `stateFlag` | Stato dell'ultima istruzione eseguita. |
+| `operand` | Indirizzo o operando dell'istruzione. |
+| `stateFlag` | Stato dell'ultima istruzione. |
 
-Prima di ogni istruzione il simulatore legge la parola in
-`memory[instructionCounter]`, incrementa il contatore e separa opcode e
-operando. Per una parola numerica `word`, l'estrazione è:
+Per una parola numerica interna `word`, il simulatore ricava i campi così:
 
 ```text
 operationCode = word / 1000
 operand       = word % 1000
 ```
 
-Un salto modifica il contatore prima della successiva lettura dell'istruzione.
+Le istruzioni di salto aggiornano il contatore prima del successivo prelievo.
+Quando il programma termina oppure si verifica un errore, Simpleton mostra i
+registri e tutte le celle di memoria.
 
-## Scrivere un programma
+## Rappresentazione numerica e stati
 
-Il loader legge `examples/test.spl` riga per riga. Ogni riga di codice deve
-contenere sei caratteri: un carattere iniziale (normalmente `+`), due cifre
-esadecimali per l'opcode e tre cifre esadecimali per l'operando:
+Gli interi sono conservati come `int`. Il controllo delle operazioni intere
+segnala overflow o underflow quando il risultato è minore di `-99.999.999` o
+maggiore di `99.999.999`.
 
-```text
-+hhhhh
- ││└─── tre cifre esadecimali dell'operando
- │└──── due cifre esadecimali dell'opcode
- └───── carattere iniziale, ignorato dal loader
-```
-
-Opcode e operando nel file sono scritti in esadecimale, ma l'opcode viene
-definito nel codice come numero decimale. Per esempio, `READ` vale `10`
-decimale, cioè `0A` esadecimale. L'operando è anch'esso convertito da
-esadecimale a decimale: l'indirizzo di memoria `80` si scrive `050`, perché
-`0x050 = 80`.
-
-Il loader combina i campi come `opcode * 1000 + operand`. Esempi:
-
-| Riga | Significato |
-| --- | --- |
-| `+0A050` | `READ 80`: leggi un intero nella cella 80. |
-| `+14050` | `LOAD 80`: carica la cella 80 nell'accumulatore. |
-| `+00007` | Parola dati con valore 7, da collocare in una cella dati non eseguita come codice. |
-| `+2B000` | `HALT`: termina il programma. |
-
-Per un indirizzo, il campo a tre cifre va scelto in modo che il valore
-esadecimale sia compreso tra `000` e `3E7` (da 0 a 999). Il loader non controlla
-che il programma o gli indirizzi siano entro i limiti della memoria: assicurati
-che ogni programma contenga al massimo 1000 righe di codice/dati e che gli
-operandi-indirizzo siano validi. Usa cifre esadecimali (`0-9`, `A-F` o `a-f`)
-e non inserire righe vuote. I commenti sono ignorati solo quando la riga inizia
-con `//`.
-
-Il formato attuale interpreta ogni riga tramite i due campi esadecimali. Per
-questo le parole dati positive semplici si possono scrivere con opcode `00`,
-per esempio `+00007`; il segno iniziale non rappresenta un segno numerico. Per
-inserire valori negativi è possibile usare `READ` o calcolarli con le
-istruzioni aritmetiche.
-
-### Esempio: sommare due interi
-
-```text
-// Legge il primo intero nella cella 80.
-// Legge il secondo intero nella cella 81.
-+0A050
-+0A051
-+14050
-+1E051
-+15052
-+0B052
-+2B000
-```
-
-Il programma chiede due valori, li somma e stampa il risultato. Gli indirizzi
-80, 81 e 82 sono dati; il contatore delle istruzioni parte invece dalla cella
-0.
-
-## Istruzioni supportate
-
-La colonna “codice nel file” mostra le due cifre esadecimali da usare nel
-campo opcode. L'operando è un indirizzo, salvo dove specificato.
-
-| Istruzione | Opcode decimale | Codice nel file | Effetto |
-| --- | ---: | --- | --- |
-| `READ` | 10 | `0A` | Legge un intero e lo salva nella cella indicata. |
-| `WRITE` | 11 | `0B` | Stampa l'intero contenuto nella cella indicata. |
-| `NEWLINE` | 12 | `0C` | Stampa una nuova riga; l'operando è ignorato. |
-| `LOAD` | 20 | `14` | Copia una cella nell'accumulatore. |
-| `STORE` | 21 | `15` | Copia l'accumulatore in una cella. |
-| `LOAD_EAX` | 22 | `16` | Copia una cella nel registro `EAX`. |
-| `STORE_EAX` | 23 | `17` | Copia `EAX` in una cella. |
-| `ADD` | 30 | `1E` | Somma all'accumulatore il valore nella cella indicata. |
-| `SUBTRACT` | 31 | `1F` | Sottrae dall'accumulatore il valore nella cella indicata. |
-| `DIVIDE` | 32 | `20` | Divide l'accumulatore per il valore nella cella indicata. |
-| `MULTIPLY` | 33 | `21` | Moltiplica l'accumulatore per il valore nella cella indicata. |
-| `MOD` | 34 | `22` | Calcola il resto della divisione per il valore nella cella indicata. |
-| `POW` | 35 | `23` | Eleva l'accumulatore alla potenza contenuta nella cella indicata. |
-| `BRANCH` | 40 | `28` | Salta sempre all'indirizzo indicato. |
-| `BRANCHNEG` | 41 | `29` | Salta all'indirizzo indicato se l'accumulatore è negativo. |
-| `BRANCHZERO` | 42 | `2A` | Salta all'indirizzo indicato se l'accumulatore è zero. |
-| `HALT` | 43 | `2B` | Termina l'esecuzione e mostra registri e memoria. |
-| `READ_F` | 50 | `32` | Legge un numero in virgola fissa nella cella indicata. |
-| `WRITE_F` | 51 | `33` | Stampa come numero in virgola fissa il valore della cella indicata. |
-| `ADD_F` | 52 | `34` | Somma i valori in virgola fissa di accumulatore ed `EAX`. |
-| `SUBTRACT_F` | 53 | `35` | Sottrae il valore di `EAX` da quello dell'accumulatore. |
-| `DIVIDE_F` | 54 | `36` | Divide il valore dell'accumulatore per quello di `EAX`. |
-| `MULTIPLY_F` | 55 | `37` | Moltiplica i valori in virgola fissa di accumulatore ed `EAX`. |
-
-Le istruzioni in virgola fissa lavorano sui registri, non leggono l'operando
-come una cella (tranne `READ_F` e `WRITE_F`). Per usarle, carica i valori
-nell'accumulatore e in `EAX`, ad esempio con `LOAD` e `LOAD_EAX`.
-
-### Esempio: divisione in virgola fissa
-
-Questo frammento legge due numeri in `80` e `81`, calcola il primo diviso il
-secondo e salva il risultato in `82`:
-
-```text
-// Legge due valori in virgola fissa nelle celle 80 e 81.
-+32050
-+32051
-+16051
-+14050
-+36000
-+15052
-+33052
-+2B000
-```
-
-## Rappresentazione dei numeri
-
-Gli interi sono conservati come `int`. `READ` e le operazioni aritmetiche
-intere usano il controllo di overflow definito in `src/utils.c`, che
-segnala valori inferiori a `-99.999.999` o superiori a `99.999.999`.
-
-I numeri in virgola fissa sono codificati internamente come un intero:
+I numeri in virgola fissa hanno tre cifre decimali e sono codificati
+internamente come:
 
 ```text
 segno * 10.000.000 + parte_intera * 1.000 + parte_frazionaria
 ```
 
-La parte frazionaria ha tre cifre decimali. Per esempio `12.345` è codificato
-come `12345`; `-12.345` come `10012345`. `READ_F` accetta valori compresi tra
-`-9999.999` e `9999.999`; i calcoli fuori rappresentazione impostano
-`OVERF`.
+Per esempio, `12.345` è codificato come `12345` e `-12.345` come `10012345`.
+`WRITE_F` accetta valori da `-9999.999` a `9999.999`.
 
-## Flag di stato
-
-| Nome | Valore | Significato |
+| Stato | Valore | Significato |
 | --- | ---: | --- |
 | `OVERF` | -1 | Overflow o underflow numerico. |
-| `ERROR` | 0 | Errore generale: ad esempio opcode non valido, divisione/resto per zero o esponente negativo. |
-| `READY` | 1 | Stato iniziale prima di eseguire un'istruzione. |
-| `COMPLETE` | 2 | Istruzione completata senza errori. |
+| `ERROR` | 0 | Errore di esecuzione, per esempio opcode non valido o divisione per zero. |
+| `WRITEY` | 1 | Stato iniziale dell'istruzione. |
+| `COMPLETE` | 2 | Istruzione completata. |
 
-In caso di errore il simulatore stampa il motivo disponibile, mostra il dump e
-ferma il ciclo. Gli input fuori formato durante la lettura vengono richiesti
-nuovamente; gli input numerici fuori dal limite rappresentabile possono invece
-terminare con `OVERF`.
+Una divisione o un modulo per zero e un esponente negativo in `POW` fermano
+l'esecuzione con errore. Un overflow interrompe il ciclo e produce il dump
+dello stato.
 
-## Funzioni principali
+## Organizzazione del progetto
 
-### `src/main.c`
+```text
+Simpleton/
+├── Makefile
+├── README.md
+├── CHANGELOG.md
+├── include/
+│   ├── opcode.h
+│   ├── sml.h
+│   ├── translater.h
+│   └── utils.h
+├── src/
+│   ├── main.c
+│   ├── sml.c
+│   ├── translater.c
+│   └── utils.c
+├── examples/
+│   ├── max.spl
+│   ├── max.mspl
+│   ├── media.spl
+│   ├── media.mspl
+│   ├── test.spl
+│   └── test.mspl
+└── legacy/
+    └── v1.0/
+```
 
-- `main`: inizializza memoria e registri, mostra il messaggio iniziale, carica
-  `examples/test.spl` e avvia il ciclo.
-- `welcome`: stampa il messaggio introduttivo.
-- `loadProgram`: legge il file, salta i commenti `//`, converte i campi
-  esadecimali e li inserisce in memoria.
-- `instructionCycle`: preleva ed esegue le istruzioni, aggiorna il
-  `stateFlag`, interrompe l'esecuzione sugli errori e gestisce `HALT`.
+- `src/main.c`: argomenti CLI, traduzione, caricamento ed esecuzione.
+- `src/translater.c`: conversione delle istruzioni testuali `.spl` in parole
+  macchina `.mspl`.
+- `src/sml.c`: implementazione delle istruzioni, gestione dello stato e dump.
+- `src/utils.c`: conversioni numeriche e validazione degli argomenti.
+- `include/opcode.h`: nomi e codici delle istruzioni disponibili.
+- `examples/`: programmi di esempio in formato sorgente e macchina.
+- `legacy/v1.0/`: implementazione precedente, non usata dalla build corrente.
 
-### `src/sml.c`
+## Limiti attuali
 
-- `dump`: stampa i registri e tutte le celle di memoria.
-- `smlFinishChecked`: controlla il risultato numerico e imposta `OVERF` o
-  `COMPLETE`.
-- `smlRead`, `smlWrite`, `smlNewline`: gestiscono input/output interi e nuova
-  riga.
-- `smlLoad`, `smlStore`, `smlLoadEAX`, `smlStoreEAX`: trasferiscono valori tra
-  memoria e registri.
-- `smlAdd`, `smlSubtract`, `smlMultiply`, `smlDivide`, `smlMOD`, `smlPow`:
-  operazioni intere; le divisioni per zero e le potenze con esponente negativo
-  impostano `ERROR`.
-- `smlAddFloat`, `smlSubtractFloat`, `smlMultiplyFloat`, `smlDivideFloat`:
-  operazioni in virgola fissa tra accumulatore ed `EAX`.
-- `smlReadFloat`, `smlWriteFloat`: input/output in virgola fissa.
-- `smlBranch`, `smlBranchNeg`, `smlBranchZero`: salti assoluti e condizionali.
-- `smlHalt`: stampa il messaggio di terminazione e il dump finale.
-
-### `src/utils.c`
-
-- `HextoDec`: converte una stringa esadecimale in un intero.
-- `checkOverflow`: imposta `OVERF` se il risultato supera il limite intero
-  configurato.
-- `memIntToFloat` e `floatToMemInt`: convertono tra il formato interno e il
-  valore `float`.
-- `isInteger`: indica tramite il flag se un `float` non ha parte decimale.
-- `divideForZero`: restituisce il codice `ERROR`.
-
-## Limiti noti
-
-- Il nome del file di programma è attualmente scritto direttamente in
-  `main`; non è passato come argomento da riga di comando.
-- Il loader richiede righe nel formato esatto descritto e non valida in modo
-  completo campi errati, righe vuote o programmi più lunghi della memoria.
-- I salti usano indirizzi assoluti e non esistono etichette o un assembler.
-- I valori negativi non si possono inizializzare direttamente con una parola
-  dati nel formato del loader; si possono leggere o calcolare durante
-  l'esecuzione.
-- La lettura intera gestisce input non numerici e richiede un nuovo valore;
-  la lettura in virgola fissa non ha la stessa gestione robusta per testo non
-  numerico.
+- Il traduttore richiede i nomi delle istruzioni esattamente come nella tabella
+  e indirizzi decimali; non supporta etichette né commenti a fine riga.
+- Il controllo degli argomenti degli opcode e dei limiti degli indirizzi non è
+  completo: usare indirizzi validi da 0 a 999 e sorgenti ben formati.
+- Il loader si aspetta righe macchina con opcode e operando esadecimali nel
+  formato descritto; non valida completamente righe malformate.
+- I valori negativi non si possono inizializzare direttamente come parole dati
+  nel formato `.mspl`; si possono leggere o calcolare durante l'esecuzione.
+- Gli output già esistenti con lo stesso percorso vengono sovrascritti durante
+  la traduzione.
 
 ## Versioni
 
-| Versione | In breve |
+| Versione | Modifiche |
 | --- | --- |
-| 2.1.0 | Riorganizzazione delle cartelle e Makefile. |
-| 2.0.0 | Simulatore con 1000 celle e operazioni in virgola fissa. |
-| 1.0 | Prima versione, conservata in `legacy/v1.0/`. |
+| 3.0.0 | CLI per eseguire programmi `.mspl` e tradurre sorgenti `.spl`. |
+| 2.1.0 | Sorgenti divisi in `src/` e `include/`; aggiunto il Makefile. |
+| 2.0.0 | Memoria da 1000 celle e supporto per operazioni in virgola fissa. |
+| 1.0.0 | Prima versione, conservata in `legacy/v1.0/`. |
 
-Il dettaglio delle modifiche è in [CHANGELOG.md](CHANGELOG.md).
+La cronologia completa è in [CHANGELOG.md](CHANGELOG.md).

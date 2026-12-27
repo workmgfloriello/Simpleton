@@ -2,47 +2,72 @@
 #include <string.h>
 #include "sml.h"
 #include "utils.h"
+#include "translater.h"
 
-void welcome();
-void loadProgram(int *memory, char *fileName);
-void instructionCycle(int *, int *, int *, int *, int *, int *, int *, int *);
+void welcome(void);
+void loadProgram(int *memory, const char *fileName);
+void instructionCycle(int *accumulator, int *instructionCounter, int *instructionRegister, int *operationCode, int *operand, int *stateFlag, int *EAX, int *memory);
+int traslate(char *argv[], int rename, char *generatedFileName, size_t maxLen);
 
 int main(int argc, char *argv[])
 {
-    // Controlla prima il numero di argomenti
-    if (argc < 2)
+    int check = checkParameter(argc, (const char **)argv);
+    if (check <= 0)
     {
-        puts("Nessun parametro valido trovato");
-        return 1; // Convenzione standard per errore
-    }
-
-    //Passa argc e argv[1] nell'ordine corretto
-    int check = checkParameter(argc, argv[1]);
-    if (check == 0)
-    {
-        puts("File non valido");
+        puts("Errore nel file o nei parametri");
+        printf("Uso:\n"
+               "  %s <programma.mspl>\n"
+               "  %s <programma.spl>\n"
+               "  %s <programma.spl> <percorso_output_senza_estensione> [-e]\n",
+               argv[0], argv[0], argv[0]);
         return 1;
     }
 
     int memory[MEMORY_SIZE] = {0};
-    // REGISTER
+
+    // REGISTERS
     int accumulator = 0;         // Accumulatore
-    int instructionCounter = 0;  // Locazione di memoria che contiene l'istruzione che viene eseguita
-    int instructionRegister = 0; // Locazione della prossima istruzione da eseguire
-    int operationCode = 0;       // Operazione che viene eseguita(prime due cifre)
-    int operand = 0;             // Locazione di memoria su cui avviene l'operazione (ultime due cifre)
-    int stateFlag = READY;       // Flag di stato di un operazione
-    int EAX = 0;                 // Regsitro Extended Accumulator Register
+    int instructionCounter = 0;  // Locazione di memoria dell'istruzione corrente
+    int instructionRegister = 0; // Istruzione correntemente in esecuzione
+    int operationCode = 0;       // Codice operativo (prime 2 cifre)
+    int operand = 0;             // Indirizzo di memoria (ultime 3 cifre)
+    int stateFlag = WRITEY;      // Flag di stato
+    int EAX = 0;                 // Extended Accumulator Register
 
-    welcome();
+    // Caso 1: Esecuzione diretta di un file .mspl
+    if (check == 1)
+    {
+        welcome();
+        loadProgram(memory, argv[1]);
+        instructionCycle(&accumulator, &instructionCounter, &instructionRegister, &operationCode, &operand, &stateFlag, &EAX, memory);
+        return 0;
+    }
 
-    loadProgram(memory, argv[1]);
-    // dump(accumulator, instructionCounter, instructionRegister, operationCode, operand, stateFlag, memory);
-    instructionCycle(&accumulator, &instructionCounter, &instructionRegister, &operationCode, &operand, &stateFlag, &EAX, memory);
+    // Casi 2, 3, 4: Traduzione da .spl a .mspl (con eventuale rinomina ed esecuzione -e)
+    if (check == 2 || check == 3 || check == 4)
+    {
+        char generatedFile[256];
+        int rename = (check == 3 || check == 4) ? 1 : 0;
+
+        if (!traslate(argv, rename, generatedFile, sizeof(generatedFile)))
+        {
+            return 1;
+        }
+
+        // Caso 4 (-e): Esegue subito il file appena tradotto
+        if (check == 4)
+        {
+            welcome();
+            loadProgram(memory, generatedFile);
+            instructionCycle(&accumulator, &instructionCounter, &instructionRegister, &operationCode, &operand, &stateFlag, &EAX, memory);
+        }
+        return 0;
+    }
+
     return 0;
 }
 
-void welcome()
+void welcome(void)
 {
     printf("\n*** Welcome to Simpletron! ***\n"
            "*** Please enter your program one instruction ***\n"
@@ -53,52 +78,49 @@ void welcome()
            "*** your program. ***\n");
 }
 
-void loadProgram(int *memory, char *fileName)
+void loadProgram(int *memory, const char *fileName)
 {
     int memoryIndex = 0;
-    printf("\n*** Loadin programm %s ***\n", fileName);
+    printf("\n*** Loading program %s ***\n", fileName);
 
-    // Attraverso la struct File apre il fileName.spl in modalità read
     FILE *fp = fopen(fileName, "r");
-
-    // Se il puntatore al file è nullo esco con un messaggio di errore
     if (fp == NULL)
     {
         puts("Errore nell'apertura del file");
         return;
     }
 
-    // Inizializziamo la variabie che conterra la riga letta
     char riga[MAX_RIGA];
 
-    // Prendi dal file la riga e salvala nella variabile riga che avra sizeof(riga) dimensione
-    // solo se non è nulla, se è nulla termina il ciclo
     while (fgets(riga, sizeof(riga), fp) != NULL)
     {
-        // Rimuove l'eventuale \n
-        // Scorre carattere per carattere verificando la condizione se ha riga = \n
-        // lo sostituisce con "\0"
-        riga[strcspn(riga, "\n")] = '\0';
+        // Rimuove \n e \r
+        riga[strcspn(riga, "\r\n")] = '\0';
 
-        // Skippo commenti
-        if (riga[0] == '/' && riga[1] == '/')
+        // Salta righe vuote o commenti
+        if (riga[0] == '\0' || (riga[0] == '/' && riga[1] == '/'))
             continue;
 
         printf("[%03d] => %s\n", memoryIndex, riga);
 
-        // Prendo i primi due caratteri e da HEX li passo a DEC
-        char opCodeString[2] = {riga[0], riga[1]};
+        // Primi due caratteri da HEX a DEC (con terminatore '\0')
+        char opCodeString[3] = {riga[0], riga[1], '\0'};
         int opCode = HextoDec(opCodeString, 2);
-        
-        // Prendo gli ultimi 3 e li passo da HEX a DEC
-        char operandString[3] = {riga[2], riga[3], riga[4]};
+
+        // Ultimi tre caratteri da HEX a DEC (con terminatore '\0')
+        char operandString[4] = {riga[2], riga[3], riga[4], '\0'};
         int operandCode = HextoDec(operandString, 3);
-        // Creo unico intero
+
         int number = (opCode * 1000) + operandCode;
 
-        // Salvo in "memoria" il numero e incremento l'index
         if (number == -999999)
             break;
+
+        if (memoryIndex >= MEMORY_SIZE)
+        {
+            puts("Errore: memoria esaurita durante il caricamento");
+            break;
+        }
 
         memory[memoryIndex] = number;
         memoryIndex++;
@@ -110,7 +132,7 @@ void loadProgram(int *memory, char *fileName)
     }
 
     fclose(fp);
-    printf("*** Program loading completed ***\n*** Program execution begins ***");
+    printf("*** Program loading completed ***\n*** Program execution begins ***\n");
 }
 
 void instructionCycle(int *accumulator, int *instructionCounter, int *instructionRegister, int *operationCode, int *operand, int *stateFlag, int *EAX, int *memory)
@@ -123,16 +145,16 @@ void instructionCycle(int *accumulator, int *instructionCounter, int *instructio
         *operationCode = *instructionRegister / 1000;
         *operand = *instructionRegister % 1000;
 
-        *stateFlag = READY;
+        *stateFlag = WRITEY;
 
         switch (*operationCode)
         {
-        case READ:
-            smlRead(memory, *operand, stateFlag);
+        case WRITE:
+            smlWRITE(memory, *operand, stateFlag);
             break;
 
-        case WRITE:
-            smlWrite(memory, *operand, stateFlag);
+        case PRINT:
+            smlPRINT(memory, *operand, stateFlag);
             break;
 
         case NEWLINE:
@@ -158,6 +180,7 @@ void instructionCycle(int *accumulator, int *instructionCounter, int *instructio
         case ADD:
             smlAdd(accumulator, memory, *operand, stateFlag);
             break;
+
         case ADD_F:
             smlAddFloat(accumulator, EAX, stateFlag);
             break;
@@ -206,12 +229,12 @@ void instructionCycle(int *accumulator, int *instructionCounter, int *instructio
             smlBranchZero(*accumulator, instructionCounter, *operand, stateFlag);
             break;
 
-        case READ_F:
-            smlReadFloat(memory, *operand, stateFlag);
+        case WRITE_F:
+            smlWRITEFloat(memory, *operand, stateFlag);
             break;
 
-        case WRITE_F:
-            smlWriteFloat(memory, *operand, stateFlag);
+        case PRINT_F:
+            smlPRINTFloat(memory, *operand, stateFlag);
             break;
 
         case HALT:
@@ -225,7 +248,7 @@ void instructionCycle(int *accumulator, int *instructionCounter, int *instructio
             break;
         }
 
-        if (*stateFlag == READY)
+        if (*stateFlag == WRITEY)
         {
             *stateFlag = COMPLETE;
         }
@@ -241,4 +264,74 @@ void instructionCycle(int *accumulator, int *instructionCounter, int *instructio
             return;
         }
     }
+}
+
+int traslate(char *argv[], int rename, char *generatedFileName, size_t maxLen)
+{
+    char riga[MAX_RIGA];
+    char rigaMachine[MAX_RIGA];
+    int check = 0;
+    char outputName[256];
+    const char *fileName = argv[1];
+
+    FILE *fp = fopen(fileName, "r");
+    if (fp == NULL)
+    {
+        puts("Errore nell'apertura del file sorgente");
+        return 0;
+    }
+
+    if (!rename)
+    {
+        strncpy(outputName, fileName, sizeof(outputName) - 1);
+        outputName[sizeof(outputName) - 1] = '\0';
+        char *punto = strrchr(outputName, '.');
+        if (punto != NULL)
+        {
+            *punto = '\0';
+        }
+        strncat(outputName, ".mspl", sizeof(outputName) - strlen(outputName) - 1);
+    }
+    else
+    {
+        snprintf(outputName, sizeof(outputName), "%s.mspl", argv[2]);
+    }
+
+    if (generatedFileName != NULL)
+    {
+        snprintf(generatedFileName, maxLen, "%s", outputName);
+    }
+
+    FILE *outputFile = fopen(outputName, "w");
+    if (outputFile == NULL)
+    {
+        puts("Errore nella creazione del file di output");
+        fclose(fp);
+        return 0;
+    }
+
+    while (fgets(riga, sizeof(riga), fp) != NULL)
+    {
+        riga[strcspn(riga, "\r\n")] = '\0';
+
+        // Salta righe vuote o commenti
+        if (riga[0] == '\0' || (riga[0] == '/' && riga[1] == '/'))
+            continue;
+
+        check = translateLanguage(rigaMachine, riga);
+        if (!check)
+        {
+            puts("Errore nella traduzione");
+            fclose(fp);
+            fclose(outputFile);
+            return 0;
+        }
+
+        fputs(rigaMachine, outputFile);
+    }
+
+    fclose(fp);
+    fclose(outputFile);
+    printf("Compilazione completata: %s\n", outputName);
+    return 1;
 }

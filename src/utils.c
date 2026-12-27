@@ -1,5 +1,6 @@
 #include <math.h>
 #include <string.h>
+#include <stdio.h>
 #include "utils.h"
 
 int HextoDec(char *hexNum, int length)
@@ -34,6 +35,10 @@ int HextoDec(char *hexNum, int length)
     }
 
     return sum;
+}
+
+void DectoHex(char buffer[3], int value){
+    snprintf(buffer, sizeof(buffer), "%02X", value);
 }
 
 void checkOverflow(int result, int *stateFlag)
@@ -89,24 +94,58 @@ int floatToMemInt(float f, int *stateFlag) {
     return (sign * 10000000) + (integerPart * 1000) + fractionalPart;
 }
 
-#include <string.h>
 
-int checkParameter(int size, const char *arg) {
-    if (size < 2 || arg == NULL) {
-        return -1;
-    }
-    // Trova l'ultima occorrenza del punto
-    const char *dot = strrchr(arg, '.');
-    
-    // Nessun punto trovato, oppure il punto è all'inizio (es. file nascosto ".spl")
-    if (dot == NULL || dot == arg) {
+// Ritorni previsti:
+//  0 : Errore di sintassi o estensione non valida
+// -1 : Numero di argomenti non supportato
+//  1 : ./prog file.mspl
+//  2 : ./prog file.spl
+//  3 : ./prog file.spl eseguibile
+//  4 : ./prog file.spl eseguibile -e
+int checkParameter(int argc, const char *argv[]) {
+    char *dot;
+
+    if (argc <= 1 || argv == NULL || argv[1] == NULL) {
         return 0;
     }
 
-    // Confronta tutto ciò che segue l'ultimo punto
-    if (strcmp(dot + 1, "spl") == 0) {
-        return 1;
+    // Controllo preliminare sull'estensione di argv[1] (valido per tutti i casi)
+    dot = strrchr(argv[1], '.');
+    if (dot == NULL || dot == argv[1]) {
+        return 0;
     }
 
-    return 0;
+    switch (argc) {
+        case 2:
+            if (strcmp(dot + 1, "mspl") == 0) {
+                return 1;
+            } else if (strcmp(dot + 1, "spl") == 0) {
+                return 2;
+            }
+            return 0;
+
+        case 3:
+            // Esempio: ./prog test.spl eseguibile
+            if (strcmp(dot + 1, "spl") == 0 && argv[2] != NULL && strlen(argv[2]) > 0) {
+                return 3;
+            }
+            return 0;
+
+        case 4:
+            // Esempio: ./prog test.spl eseguibile -e
+            if (strcmp(dot + 1, "spl") == 0 && argv[2] != NULL && argv[3] != NULL) {
+                if (strcmp(argv[3], "-e") == 0) {
+                    return 4;
+                }
+            }
+            return 0;
+
+        default:
+            return -1;
+    }
+}
+
+void formatMemoryAddres(char buffer[4], int value) {
+    // Formatta direttamente 'value' in esadecimale maiuscolo a 3 cifre + '\0'
+    snprintf(buffer, 4, "%03X", value);
 }

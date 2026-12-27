@@ -3,7 +3,7 @@
 #include "utils.h"
 
 void dump(int accumulator, int instructionCounter, int instructionRegister, int operationCode, int operand, int stateFlag,int EAX, int memory[MEMORY_SIZE]) {
-    const char *flagColor = (stateFlag == READY || stateFlag == COMPLETE) ? GREEN : RED;
+    const char *flagColor = (stateFlag == WRITEY || stateFlag == COMPLETE) ? GREEN : RED;
 
     printf("\n" BOLD YELLOW "REGISTERS:\n" RESET);
 
@@ -47,8 +47,8 @@ void smlFinishChecked(int value, int *stateFlag) {
     }
 }
 
-// READ
-void smlRead(int *memory, int operand, int *stateFlag) {
+// WRITE
+void smlWRITE(int *memory, int operand, int *stateFlag) {
     int value;
 
     // input non numerico: richiedo finché non arriva un intero
@@ -68,8 +68,8 @@ void smlRead(int *memory, int operand, int *stateFlag) {
     *stateFlag = COMPLETE;
 }
 
-// WRITE
-void smlWrite(int memory[], int operand, int *stateFlag) {
+// PRINT
+void smlPRINT(int memory[], int operand, int *stateFlag) {
     printf("\n%+09d\n", memory[operand]);
     *stateFlag = COMPLETE;
 }
@@ -242,8 +242,8 @@ void smlBranchZero(int accumulator, int *instructionCounter, int operand, int *s
     *stateFlag = COMPLETE;
 }
 
-// READ FLOAT
-void smlReadFloat(int memory[], int operand, int *stateFlag) {
+// WRITE FLOAT
+void smlWRITEFloat(int memory[], int operand, int *stateFlag) {
     float temp;
     int value;
 
@@ -261,7 +261,7 @@ void smlReadFloat(int memory[], int operand, int *stateFlag) {
             continue;
         }
 
-        *stateFlag = READY;
+        *stateFlag = WRITEY;
         value = floatToMemInt(temp, stateFlag);
 
     } while (*stateFlag == ERROR);
@@ -274,8 +274,8 @@ void smlReadFloat(int memory[], int operand, int *stateFlag) {
     *stateFlag = COMPLETE;
 }
 
-// WRITE FLOAT
-void smlWriteFloat(int memory[], int operand, int *stateFlag) {
+// PRINT FLOAT
+void smlPRINTFloat(int memory[], int operand, int *stateFlag) {
     printf("\n%.3f\n", memIntToFloat(memory[operand]));
     *stateFlag = COMPLETE;
 }

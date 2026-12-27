@@ -6,6 +6,7 @@ void checkOverflow(int result, int *stateFlag);
 void isInteger(float n, int *stateFlag);
 float memIntToFloat(int n);
 int floatToMemInt(float f, int *stateFlag);
-int checkParameter(int size, const char* arg);
-
+int checkParameter(int argc, const char *argv[]);
+void DectoHex(char buffer[], int value);
+void formatMemoryAddres(char buffer[], int value);
 #endif

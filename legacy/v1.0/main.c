@@ -7,8 +7,8 @@
 #define MAX_RIGA 256
 #define MEMORY_SIZE 100
 //Lista comandi (operationCode)
-#define READ 10
-#define WRITE 11
+#define WRITE 10
+#define PRINT 11
 #define LOAD 20
 #define STORE 21
 #define ADD 30
@@ -22,7 +22,7 @@
 //Lista stati dell'istruzione (flag)
 #define ERROR 0
 #define OVERFLOW -1 
-#define READY 1
+#define WRITEY 1
 
 
 
@@ -72,7 +72,7 @@ printf("\n*** Welcome to Simpletron! ***\n"
 void loadProgram(int *memory, char *fileName){
     int memoryIndex = 0;
     printf("\n*** Loadin programm %s ***\n",fileName);
-    //Attraverso la struct File apre il fileName.txt in modalità read
+    //Attraverso la struct File apre il fileName.txt in modalità WRITE
     FILE *fp = fopen(fileName, "r"); 
 
     //Se il puntatore al file è nullo esco con un messaggio di errore
@@ -149,12 +149,12 @@ void instructionCycle(int *accumulator,int *instructionCounter,int *instructionR
     *operationCode = *instructionRegister/100;
     *operand = *instructionRegister%100;
 
-    *stateFlag = READY;
+    *stateFlag = WRITEY;
     
     //Verifico Opzione
     switch (*operationCode)
     {
-    case READ:
+    case WRITE:
         do{
             if(*stateFlag == ERROR){
                 printf(BOLD RED "*** [ERROR] Value not included in the range -9999 +9999 ***"RESET);
@@ -164,7 +164,7 @@ void instructionCycle(int *accumulator,int *instructionCounter,int *instructionR
             if(memory[*operand] < -9999 || memory[*operand] > +9999) *stateFlag = ERROR;
         }while(*stateFlag == ERROR);
         break;
-    case WRITE:
+    case PRINT:
         printf("\n%+05d\n",memory[*operand]);
         break;
     case LOAD:

@@ -9,14 +9,14 @@ void instructionCycle(int *, int *, int *, int *, int *, int *, int *, int *);
 
 int main(int argc, char *argv[])
 {
-    // 1. Controlla prima il numero di argomenti
+    // Controlla prima il numero di argomenti
     if (argc < 2)
     {
         puts("Nessun parametro valido trovato");
-        return 1; // Convenzione standard per errore (evita -1 nei codici di uscita)
+        return 1; // Convenzione standard per errore
     }
 
-    // 2. Passa argc e argv[1] nell'ordine corretto
+    //Passa argc e argv[1] nell'ordine corretto
     int check = checkParameter(argc, argv[1]);
     if (check == 0)
     {
@@ -58,7 +58,7 @@ void loadProgram(int *memory, char *fileName)
     int memoryIndex = 0;
     printf("\n*** Loadin programm %s ***\n", fileName);
 
-    // Attraverso la struct File apre il fileName.txt in modalità read
+    // Attraverso la struct File apre il fileName.spl in modalità read
     FILE *fp = fopen(fileName, "r");
 
     // Se il puntatore al file è nullo esco con un messaggio di errore
@@ -87,14 +87,13 @@ void loadProgram(int *memory, char *fileName)
         printf("[%03d] => %s\n", memoryIndex, riga);
 
         // Prendo i primi due caratteri e da HEX li passo a DEC
-        char opCodeString[2] = {riga[1], riga[2]};
+        char opCodeString[2] = {riga[0], riga[1]};
         int opCode = HextoDec(opCodeString, 2);
-
+        
         // Prendo gli ultimi 3 e li passo da HEX a DEC
-        char operandString[3] = {riga[3], riga[4], riga[5]};
+        char operandString[3] = {riga[2], riga[3], riga[4]};
         int operandCode = HextoDec(operandString, 3);
-
-        // Creao unico intero
+        // Creo unico intero
         int number = (opCode * 1000) + operandCode;
 
         // Salvo in "memoria" il numero e incremento l'index

@@ -1,6 +1,7 @@
 # Changelog
 ## 2.2.0
 - Il programma da eseguire va passatto da riga di comando come un normale compilatore.
+- Le istruzioni non hanno piu bidogno del "+" d'avanti
 ## 2.1.0
 - Sorgenti divisi in `src/` e `include/`.
 - Esempi in `examples/`, vecchia versione in `legacy/v1.0/`.

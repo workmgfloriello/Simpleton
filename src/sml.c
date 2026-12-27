@@ -67,6 +67,7 @@ void smlRead(int *memory, int operand, int *stateFlag) {
     memory[operand] = value;
     *stateFlag = COMPLETE;
 }
+
 // WRITE
 void smlWrite(int memory[], int operand, int *stateFlag) {
     printf("\n%+09d\n", memory[operand]);

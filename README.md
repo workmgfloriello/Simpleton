@@ -7,9 +7,44 @@ registri e la memoria quando termina o incontra un errore.
 Questa guida descrive la versione avviata da `src/main.c` e le funzioni
 definite in `src/sml.c` e `src/utils.c`.
 
+## Struttura del progetto
+
+```text
+Simpleton/
+├── .gitignore               file esclusi da Git
+├── CHANGELOG.md             dettaglio delle modifiche di ogni versione
+├── Makefile                 compilazione ed esecuzione
+├── README.md                questa guida
+├── include/
+│   ├── sml.h                costanti, opcode e prototipi delle istruzioni
+│   └── utils.h              prototipi delle funzioni di supporto
+├── src/
+│   ├── main.c               avvio, caricamento ed esecuzione del programma
+│   ├── sml.c                istruzioni della macchina e dump
+│   └── utils.c              conversioni e controllo overflow
+├── examples/
+│   ├── test.spl
+│   ├── testTotal.spl
+│   ├── totaleTreValori.spl
+│   └── virgolaFissa.spl
+└── legacy/
+    └── v1.0/                versione precedente, separata
+        ├── main.c
+        ├── test.txt
+        ├── test_branch.txt
+        ├── test_divide.txt
+        └── test_overflow.txt
+```
+
 ## Compilazione ed esecuzione
 
-È necessario un compilatore C. Con GCC o MinGW, dalla cartella `Simpleton`:
+È necessario un compilatore C. Con `make` installato (per esempio su Linux):
+
+```sh
+make run
+```
+
+In alternativa, con GCC o MinGW, dalla cartella `Simpleton`:
 
 ```sh
 gcc -std=c11 -Iinclude src/main.c src/sml.c src/utils.c -lm -o simpleton
@@ -23,7 +58,7 @@ gcc -std=c11 -Iinclude src/main.c src/sml.c src/utils.c -lm -o simpleton.exe
 .\simpleton.exe
 ```
 
-Il sorgente carica al momento il file `examples/testTotal.spl`, usando un percorso
+Il sorgente carica al momento il file `examples/test.spl`, usando un percorso
 relativo alla cartella di esecuzione. Per provare un altro programma, modifica
 quel file oppure cambia il nome passato a `loadProgram` in `src/main.c`.
 
@@ -59,7 +94,7 @@ Un salto modifica il contatore prima della successiva lettura dell'istruzione.
 
 ## Scrivere un programma
 
-Il loader legge `examples/testTotal.spl` riga per riga. Ogni riga di codice deve
+Il loader legge `examples/test.spl` riga per riga. Ogni riga di codice deve
 contenere sei caratteri: un carattere iniziale (normalmente `+`), due cifre
 esadecimali per l'opcode e tre cifre esadecimali per l'operando:
 
@@ -205,7 +240,7 @@ terminare con `OVERF`.
 ### `src/main.c`
 
 - `main`: inizializza memoria e registri, mostra il messaggio iniziale, carica
-  `examples/testTotal.spl` e avvia il ciclo.
+  `examples/test.spl` e avvia il ciclo.
 - `welcome`: stampa il messaggio introduttivo.
 - `loadProgram`: legge il file, salta i commenti `//`, converte i campi
   esadecimali e li inserisce in memoria.
@@ -253,3 +288,13 @@ terminare con `OVERF`.
 - La lettura intera gestisce input non numerici e richiede un nuovo valore;
   la lettura in virgola fissa non ha la stessa gestione robusta per testo non
   numerico.
+
+## Versioni
+
+| Versione | In breve |
+| --- | --- |
+| 2.1.0 | Riorganizzazione delle cartelle e Makefile. |
+| 2.0.0 | Simulatore con 1000 celle e operazioni in virgola fissa. |
+| 1.0 | Prima versione, conservata in `legacy/v1.0/`. |
+
+Il dettaglio delle modifiche è in [CHANGELOG.md](CHANGELOG.md).

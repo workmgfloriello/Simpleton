@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+- Il programma caricato all'avvio è ora `examples/test.spl`.
+- README: aggiunte struttura del progetto e sezione versioni.
+
 ## 2.1.0
 - Sorgenti divisi in `src/` e `include/`.
 - Esempi in `examples/`, vecchia versione in `legacy/v1.0/`.

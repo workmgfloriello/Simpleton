@@ -6,6 +6,6 @@ void checkOverflow(int result, int *stateFlag);
 void isInteger(float n, int *stateFlag);
 float memIntToFloat(int n);
 int floatToMemInt(float f, int *stateFlag);
-int divideForZero();
+int checkParameter(int size, const char* arg);
 
 #endif

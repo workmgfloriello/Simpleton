@@ -1,4 +1,5 @@
 #include <math.h>
+#include <string.h>
 #include "utils.h"
 
 int HextoDec(char *hexNum, int length)
@@ -88,6 +89,24 @@ int floatToMemInt(float f, int *stateFlag) {
     return (sign * 10000000) + (integerPart * 1000) + fractionalPart;
 }
 
-int divideForZero(){
+#include <string.h>
+
+int checkParameter(int size, const char *arg) {
+    if (size < 2 || arg == NULL) {
+        return -1;
+    }
+    // Trova l'ultima occorrenza del punto
+    const char *dot = strrchr(arg, '.');
+    
+    // Nessun punto trovato, oppure il punto è all'inizio (es. file nascosto ".spl")
+    if (dot == NULL || dot == arg) {
+        return 0;
+    }
+
+    // Confronta tutto ciò che segue l'ultimo punto
+    if (strcmp(dot + 1, "spl") == 0) {
+        return 1;
+    }
+
     return 0;
 }

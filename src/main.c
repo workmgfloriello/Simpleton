@@ -5,10 +5,25 @@
 
 void welcome();
 void loadProgram(int *memory, char *fileName);
-void instructionCycle(int *, int *, int *, int *, int *, int *,int *, int *);
+void instructionCycle(int *, int *, int *, int *, int *, int *, int *, int *);
 
-int main()
+int main(int argc, char *argv[])
 {
+    // 1. Controlla prima il numero di argomenti
+    if (argc < 2)
+    {
+        puts("Nessun parametro valido trovato");
+        return 1; // Convenzione standard per errore (evita -1 nei codici di uscita)
+    }
+
+    // 2. Passa argc e argv[1] nell'ordine corretto
+    int check = checkParameter(argc, argv[1]);
+    if (check == 0)
+    {
+        puts("File non valido");
+        return 1;
+    }
+
     int memory[MEMORY_SIZE] = {0};
     // REGISTER
     int accumulator = 0;         // Accumulatore
@@ -18,11 +33,12 @@ int main()
     int operand = 0;             // Locazione di memoria su cui avviene l'operazione (ultime due cifre)
     int stateFlag = READY;       // Flag di stato di un operazione
     int EAX = 0;                 // Regsitro Extended Accumulator Register
-    
+
     welcome();
-    loadProgram(memory, "examples/test.spl");
+
+    loadProgram(memory, argv[1]);
     // dump(accumulator, instructionCounter, instructionRegister, operationCode, operand, stateFlag, memory);
-    instructionCycle(&accumulator, &instructionCounter, &instructionRegister, &operationCode, &operand, &stateFlag,&EAX, memory);
+    instructionCycle(&accumulator, &instructionCounter, &instructionRegister, &operationCode, &operand, &stateFlag, &EAX, memory);
     return 0;
 }
 
@@ -98,7 +114,7 @@ void loadProgram(int *memory, char *fileName)
     printf("*** Program loading completed ***\n*** Program execution begins ***");
 }
 
-void instructionCycle(int *accumulator, int *instructionCounter, int *instructionRegister, int *operationCode, int *operand, int *stateFlag,int *EAX, int *memory)
+void instructionCycle(int *accumulator, int *instructionCounter, int *instructionRegister, int *operationCode, int *operand, int *stateFlag, int *EAX, int *memory)
 {
     while (1)
     {
@@ -127,10 +143,10 @@ void instructionCycle(int *accumulator, int *instructionCounter, int *instructio
         case LOAD:
             smlLoad(accumulator, memory, *operand, stateFlag);
             break;
-        
+
         case LOAD_EAX:
             smlLoadEAX(EAX, memory, *operand, stateFlag);
-            break; 
+            break;
 
         case STORE_EAX:
             smlStoreEAX(EAX, memory, *operand, stateFlag);
@@ -148,7 +164,7 @@ void instructionCycle(int *accumulator, int *instructionCounter, int *instructio
             break;
 
         case SUBTRACT:
-             smlSubtract(accumulator, memory, *operand, stateFlag);
+            smlSubtract(accumulator, memory, *operand, stateFlag);
             break;
 
         case SUBTRACT_F:
@@ -160,9 +176,9 @@ void instructionCycle(int *accumulator, int *instructionCounter, int *instructio
             break;
 
         case DIVIDE_F:
-            smlDivideFloat(accumulator,EAX,stateFlag);
+            smlDivideFloat(accumulator, EAX, stateFlag);
             break;
-            
+
         case MULTIPLY:
             smlMultiply(accumulator, memory, *operand, stateFlag);
             break;

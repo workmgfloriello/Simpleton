@@ -1,60 +1,8 @@
-#ifndef SMLFUNCTION_H
-#define SMLFUNCTION_H
-
 #include <stdio.h>
-#include "../utils/utilsFunction.h"
+#include "sml.h"
+#include "utils.h"
 
-#ifndef MEMORY_SIZE
-#define MEMORY_SIZE 1000
-#endif
-#ifndef MAX_RIGA
-#define MAX_RIGA 256
-#endif
-// OPCODES
-#define READ       10
-#define WRITE      11
-#define NEWLINE    12
-#define LOAD       20
-#define STORE      21
-#define LOAD_EAX   22
-#define STORE_EAX  23
-//OPERAZIONI NUMERI INTERI
-#define ADD        30
-#define SUBTRACT   31
-#define DIVIDE     32
-#define MULTIPLY   33
-#define MOD        34
-#define POW        35
-//------------------------
-#define BRANCH     40
-#define BRANCHNEG  41
-#define BRANCHZERO 42
-#define HALT       43
-#define READ_F     50
-#define WRITE_F    51
-//OPERAZIONI NUMERI CON VIRGOLA 
-#define ADD_F      52
-#define SUBTRACT_F 53
-#define DIVIDE_F   54
-#define MULTIPLY_F 55
-//-----------------------------
-// FLAGS
-#define OVERF    -1
-#define ERROR    0
-#define READY    1
-#define COMPLETE 2
-
-// COLORI
-#define RESET  "\033[0m"
-#define BOLD   "\033[1m"
-#define RED    "\033[31m"
-#define GREEN  "\033[32m"
-#define YELLOW "\033[33m"
-#define BLUE   "\033[34m"
-#define CYAN   "\033[36m"
-#define DIM    "\033[2m"   
-
-static void dump(int accumulator, int instructionCounter, int instructionRegister, int operationCode, int operand, int stateFlag,int EAX, int memory[MEMORY_SIZE]) {
+void dump(int accumulator, int instructionCounter, int instructionRegister, int operationCode, int operand, int stateFlag,int EAX, int memory[MEMORY_SIZE]) {
     const char *flagColor = (stateFlag == READY || stateFlag == COMPLETE) ? GREEN : RED;
 
     printf("\n" BOLD YELLOW "REGISTERS:\n" RESET);
@@ -92,7 +40,7 @@ static void dump(int accumulator, int instructionCounter, int instructionRegiste
 
 // Dopo un'operazione con possibile overflow:
 // checkOverflow imposta OVERF se serve, altrimenti l'istruzione è COMPLETE
-static void smlFinishChecked(int value, int *stateFlag) {
+void smlFinishChecked(int value, int *stateFlag) {
     checkOverflow(value, stateFlag);
     if (*stateFlag != OVERF) {
         *stateFlag = COMPLETE;
@@ -100,7 +48,7 @@ static void smlFinishChecked(int value, int *stateFlag) {
 }
 
 // READ
-static void smlRead(int *memory, int operand, int *stateFlag) {
+void smlRead(int *memory, int operand, int *stateFlag) {
     int value;
 
     // input non numerico: richiedo finché non arriva un intero
@@ -120,49 +68,49 @@ static void smlRead(int *memory, int operand, int *stateFlag) {
     *stateFlag = COMPLETE;
 }
 // WRITE
-static void smlWrite(int memory[], int operand, int *stateFlag) {
+void smlWrite(int memory[], int operand, int *stateFlag) {
     printf("\n%+09d\n", memory[operand]);
     *stateFlag = COMPLETE;
 }
 
 // NEWLINE
-static void smlNewline(int *stateFlag) {
+void smlNewline(int *stateFlag) {
     printf("\n");
     *stateFlag = COMPLETE;
 }
 
 // LOAD
-static void smlLoad(int *accumulator, int memory[], int operand, int *stateFlag) {
+void smlLoad(int *accumulator, int memory[], int operand, int *stateFlag) {
     *accumulator = memory[operand];
     *stateFlag = COMPLETE;
 }
 
 // LOAD_EAX
-static void smlLoadEAX(int *EAX, int memory[], int operand, int *stateFlag) {
+void smlLoadEAX(int *EAX, int memory[], int operand, int *stateFlag) {
     *EAX = memory[operand];
     *stateFlag = COMPLETE;
 }
 
 // STORE_EAX
-static void smlStoreEAX(int *EAX, int memory[], int operand, int *stateFlag) {
+void smlStoreEAX(int *EAX, int memory[], int operand, int *stateFlag) {
     memory[operand] = *EAX;
     *stateFlag = COMPLETE;
 }
 
 // STORE
-static void smlStore(int *accumulator, int memory[], int operand, int *stateFlag) {
+void smlStore(int *accumulator, int memory[], int operand, int *stateFlag) {
     memory[operand] = *accumulator;
     *stateFlag = COMPLETE;
 }
 
 // ADD
-static void smlAdd(int *accumulator, int memory[], int operand, int *stateFlag) {
+void smlAdd(int *accumulator, int memory[], int operand, int *stateFlag) {
     *accumulator += memory[operand];
     smlFinishChecked(*accumulator, stateFlag);
 }
 
 // ADD FLOAT
-static void smlAddFloat(int *accumulator, int *EAX, int *stateFlag) {
+void smlAddFloat(int *accumulator, int *EAX, int *stateFlag) {
     float secondOperand = memIntToFloat(*EAX);
     float firstOperand = memIntToFloat(*accumulator);
     float sum = firstOperand + secondOperand;
@@ -171,13 +119,13 @@ static void smlAddFloat(int *accumulator, int *EAX, int *stateFlag) {
 }
 
 // SUBTRACT
-static void smlSubtract(int *accumulator, int memory[], int operand, int *stateFlag) {
+void smlSubtract(int *accumulator, int memory[], int operand, int *stateFlag) {
     *accumulator -= memory[operand];
     smlFinishChecked(*accumulator, stateFlag);
 }
 
 // SUBTRACT FLOAT
-static void smlSubtractFloat(int *accumulator, int *EAX, int *stateFlag) {
+void smlSubtractFloat(int *accumulator, int *EAX, int *stateFlag) {
     float secondOperand = memIntToFloat(*EAX);
     float firstOperand = memIntToFloat(*accumulator);
     float diff = firstOperand - secondOperand;
@@ -186,7 +134,7 @@ static void smlSubtractFloat(int *accumulator, int *EAX, int *stateFlag) {
 }
 
 // DIVIDE
-static void smlDivide(int *accumulator, int memory[], int operand, int *stateFlag) {
+void smlDivide(int *accumulator, int memory[], int operand, int *stateFlag) {
     if (memory[operand] == 0) {
         printf(BOLD RED "*** [ERROR] Attempt to divide by zero ***" RESET);
         *stateFlag = ERROR;
@@ -198,7 +146,7 @@ static void smlDivide(int *accumulator, int memory[], int operand, int *stateFla
 }
 
 // DIVIDE FLOAT
-static void smlDivideFloat(int *accumulator, int *EAX, int *stateFlag) {
+void smlDivideFloat(int *accumulator, int *EAX, int *stateFlag) {
     float divisor = memIntToFloat(*EAX);
     float dividend = memIntToFloat(*accumulator);
 
@@ -215,13 +163,13 @@ static void smlDivideFloat(int *accumulator, int *EAX, int *stateFlag) {
 }
 
 // MULTIPLY
-static void smlMultiply(int *accumulator, int memory[], int operand, int *stateFlag) {
+void smlMultiply(int *accumulator, int memory[], int operand, int *stateFlag) {
     *accumulator *= memory[operand];
     smlFinishChecked(*accumulator, stateFlag);
 }
 
 // MULTIPLY FLOAT
-static void smlMultiplyFloat(int *accumulator, int *EAX, int *stateFlag) {
+void smlMultiplyFloat(int *accumulator, int *EAX, int *stateFlag) {
     float firstOperand = memIntToFloat(*EAX);
     float secondOperand = memIntToFloat(*accumulator);
     float mult = firstOperand * secondOperand;
@@ -230,7 +178,7 @@ static void smlMultiplyFloat(int *accumulator, int *EAX, int *stateFlag) {
 }
 
 // MOD
-static void smlMOD(int *accumulator, int memory[], int operand, int *stateFlag) {
+void smlMOD(int *accumulator, int memory[], int operand, int *stateFlag) {
     if (memory[operand] == 0) {
         printf(BOLD RED "*** [ERROR] Attempt to calculate remainder by zero ***" RESET);
         *stateFlag = ERROR;
@@ -242,7 +190,7 @@ static void smlMOD(int *accumulator, int memory[], int operand, int *stateFlag) 
 }
 
 // POW
-static void smlPow(int *accumulator, int memory[], int operand, int *stateFlag) {
+void smlPow(int *accumulator, int memory[], int operand, int *stateFlag) {
     int base = *accumulator;
     int exp = memory[operand];
     long long result = 1;
@@ -272,13 +220,13 @@ static void smlPow(int *accumulator, int memory[], int operand, int *stateFlag) 
 }
 
 // BRANCH
-static void smlBranch(int *instructionCounter, int operand, int *stateFlag) {
+void smlBranch(int *instructionCounter, int operand, int *stateFlag) {
     *instructionCounter = operand;
     *stateFlag = COMPLETE;
 }
 
 // BRANCHNEG
-static void smlBranchNeg(int accumulator, int *instructionCounter, int operand, int *stateFlag) {
+void smlBranchNeg(int accumulator, int *instructionCounter, int operand, int *stateFlag) {
     if (accumulator < 0) {
         *instructionCounter = operand;
     }
@@ -286,7 +234,7 @@ static void smlBranchNeg(int accumulator, int *instructionCounter, int operand, 
 }
 
 // BRANCHZERO
-static void smlBranchZero(int accumulator, int *instructionCounter, int operand, int *stateFlag) {
+void smlBranchZero(int accumulator, int *instructionCounter, int operand, int *stateFlag) {
     if (accumulator == 0) {
         *instructionCounter = operand;
     }
@@ -294,7 +242,7 @@ static void smlBranchZero(int accumulator, int *instructionCounter, int operand,
 }
 
 // READ FLOAT
-static void smlReadFloat(int memory[], int operand, int *stateFlag) {
+void smlReadFloat(int memory[], int operand, int *stateFlag) {
     float temp;
     int value;
 
@@ -326,16 +274,14 @@ static void smlReadFloat(int memory[], int operand, int *stateFlag) {
 }
 
 // WRITE FLOAT
-static void smlWriteFloat(int memory[], int operand, int *stateFlag) {
+void smlWriteFloat(int memory[], int operand, int *stateFlag) {
     printf("\n%.3f\n", memIntToFloat(memory[operand]));
     *stateFlag = COMPLETE;
 }
 
 // HALT
-static void smlHalt(int accumulator, int instructionCounter, int instructionRegister, int operationCode, int operand, int stateFlag, int EAX, int memory[]) {
+void smlHalt(int accumulator, int instructionCounter, int instructionRegister, int operationCode, int operand, int stateFlag, int EAX, int memory[]) {
     printf("*** Simpletron execution terminated ***");
 
     dump(accumulator, instructionCounter, instructionRegister, operationCode, operand, stateFlag, EAX, memory);
 }
-
-#endif

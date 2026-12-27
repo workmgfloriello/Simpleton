@@ -32,3 +32,8 @@ venv/
 # IDE settings
 .idea/
 .vscode/
+
+# Binari
+simpleton
+simpleton.exe
+*.o

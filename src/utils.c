@@ -1,7 +1,5 @@
-#ifndef UTILSFUNCTION_H
-#define UTILSFUNCTION_H
-
 #include <math.h>
+#include "utils.h"
 
 int HextoDec(char *hexNum, int length)
 {
@@ -93,4 +91,3 @@ int floatToMemInt(float f, int *stateFlag) {
 int divideForZero(){
     return 0;
 }
-#endif

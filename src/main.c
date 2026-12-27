@@ -1,11 +1,10 @@
 #include <stdio.h>
 #include <string.h>
-#include "./utils/utilsFunction.h"
-#include "./function/SMLFunction.h"
+#include "sml.h"
+#include "utils.h"
 
 void welcome();
 void loadProgram(int *memory, char *fileName);
-void dump(int, int, int, int, int, int, int,int[MEMORY_SIZE]);
 void instructionCycle(int *, int *, int *, int *, int *, int *,int *, int *);
 
 int main()
@@ -21,7 +20,7 @@ int main()
     int EAX = 0;                 // Regsitro Extended Accumulator Register
     
     welcome();
-    loadProgram(memory, "testTotal.spl");
+    loadProgram(memory, "examples/testTotal.spl");
     // dump(accumulator, instructionCounter, instructionRegister, operationCode, operand, stateFlag, memory);
     instructionCycle(&accumulator, &instructionCounter, &instructionRegister, &operationCode, &operand, &stateFlag,&EAX, memory);
     return 0;

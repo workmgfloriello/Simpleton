@@ -4,32 +4,32 @@ Simpleton è un simulatore didattico di una macchina a memoria, scritto in C. Il
 programma carica le istruzioni da un file, le esegue in sequenza e mostra i
 registri e la memoria quando termina o incontra un errore.
 
-Questa guida descrive la versione avviata da `simpletonV2.c` e le funzioni
-definite in `function/SMLFunction.h` e `utils/utilsFunction.h`.
+Questa guida descrive la versione avviata da `src/main.c` e le funzioni
+definite in `src/sml.c` e `src/utils.c`.
 
 ## Compilazione ed esecuzione
 
 È necessario un compilatore C. Con GCC o MinGW, dalla cartella `Simpleton`:
 
 ```sh
-gcc -std=c11 simpletonV2.c -lm -o simpleton
+gcc -std=c11 -Iinclude src/main.c src/sml.c src/utils.c -lm -o simpleton
 ./simpleton
 ```
 
 In PowerShell su Windows:
 
 ```powershell
-gcc -std=c11 simpletonV2.c -lm -o simpleton.exe
+gcc -std=c11 -Iinclude src/main.c src/sml.c src/utils.c -lm -o simpleton.exe
 .\simpleton.exe
 ```
 
-Il sorgente carica al momento il file `virgolaFissa.spl`, usando un percorso
+Il sorgente carica al momento il file `examples/testTotal.spl`, usando un percorso
 relativo alla cartella di esecuzione. Per provare un altro programma, modifica
-quel file oppure cambia il nome passato a `loadProgram` in `simpletonV2.c`.
+quel file oppure cambia il nome passato a `loadProgram` in `src/main.c`.
 
-`main.c` è una versione precedente e separata: gli opcode, le dimensioni della
+`legacy/v1.0/main.c` è una versione precedente e separata: gli opcode, le dimensioni della
 memoria e il formato di caricamento non sono gli stessi. I dettagli qui sotto
-si riferiscono a `simpletonV2.c`.
+si riferiscono a `src/main.c`.
 
 ## Memoria e registri
 
@@ -59,7 +59,7 @@ Un salto modifica il contatore prima della successiva lettura dell'istruzione.
 
 ## Scrivere un programma
 
-Il loader legge `virgolaFissa.spl` riga per riga. Ogni riga di codice deve
+Il loader legge `examples/testTotal.spl` riga per riga. Ogni riga di codice deve
 contenere sei caratteri: un carattere iniziale (normalmente `+`), due cifre
 esadecimali per l'opcode e tre cifre esadecimali per l'operando:
 
@@ -172,7 +172,7 @@ secondo e salva il risultato in `82`:
 ## Rappresentazione dei numeri
 
 Gli interi sono conservati come `int`. `READ` e le operazioni aritmetiche
-intere usano il controllo di overflow definito in `utils/utilsFunction.h`, che
+intere usano il controllo di overflow definito in `src/utils.c`, che
 segnala valori inferiori a `-99.999.999` o superiori a `99.999.999`.
 
 I numeri in virgola fissa sono codificati internamente come un intero:
@@ -202,17 +202,17 @@ terminare con `OVERF`.
 
 ## Funzioni principali
 
-### `simpletonV2.c`
+### `src/main.c`
 
 - `main`: inizializza memoria e registri, mostra il messaggio iniziale, carica
-  `virgolaFissa.spl` e avvia il ciclo.
+  `examples/testTotal.spl` e avvia il ciclo.
 - `welcome`: stampa il messaggio introduttivo.
 - `loadProgram`: legge il file, salta i commenti `//`, converte i campi
   esadecimali e li inserisce in memoria.
 - `instructionCycle`: preleva ed esegue le istruzioni, aggiorna il
   `stateFlag`, interrompe l'esecuzione sugli errori e gestisce `HALT`.
 
-### `function/SMLFunction.h`
+### `src/sml.c`
 
 - `dump`: stampa i registri e tutte le celle di memoria.
 - `smlFinishChecked`: controlla il risultato numerico e imposta `OVERF` o
@@ -230,7 +230,7 @@ terminare con `OVERF`.
 - `smlBranch`, `smlBranchNeg`, `smlBranchZero`: salti assoluti e condizionali.
 - `smlHalt`: stampa il messaggio di terminazione e il dump finale.
 
-### `utils/utilsFunction.h`
+### `src/utils.c`
 
 - `HextoDec`: converte una stringa esadecimale in un intero.
 - `checkOverflow`: imposta `OVERF` se il risultato supera il limite intero
